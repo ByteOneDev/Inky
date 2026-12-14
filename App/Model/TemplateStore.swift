@@ -41,8 +41,13 @@ final class TemplateStore {
             templates = PromptTemplate.examples
             return
         }
+        guard var loaded = try? JSONDecoder().decode([PromptTemplate].self, from: data) else {
+            // Fichier abîmé : le mettre de côté (jamais l'écraser), repartir des exemples.
+            AppPaths.setAsideUnreadableFile(fileURL)
+            templates = PromptTemplate.examples
+            return
+        }
         isLoading = true
-        var loaded = (try? JSONDecoder().decode([PromptTemplate].self, from: data)) ?? []
         // Exemples d'une version précédente, jamais modifiés : on passe aux
         // nouvelles consignes (meilleures avec le modèle d'Apple).
         var migrated = false

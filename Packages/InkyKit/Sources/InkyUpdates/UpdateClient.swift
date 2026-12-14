@@ -20,6 +20,8 @@ public enum UpdateError: LocalizedError, Equatable {
     case checksumMismatch
     case invalidArchive
     case wrongApplication
+    case untrustedSource
+    case archiveTooLarge
     case signatureInvalid
     case installFailed(String)
 
@@ -30,6 +32,8 @@ public enum UpdateError: LocalizedError, Equatable {
         case .checksumMismatch: "L'empreinte SHA-256 ne correspond pas : téléchargement corrompu ou modifié."
         case .invalidArchive: "L'archive téléchargée ne contient pas Inky.app."
         case .wrongApplication: "L'archive contient une autre application ou une autre version."
+        case .untrustedSource: "La mise à jour ne provient pas de la page officielle des releases d'Inky."
+        case .archiveTooLarge: "L'archive téléchargée est anormalement volumineuse."
         case .signatureInvalid: "La signature de la nouvelle version n'est pas valide ou ne provient pas du même auteur."
         case .installFailed(let reason): "Installation impossible : \(reason)"
         }
@@ -67,19 +71,28 @@ public struct UpdateClient: Sendable {
         guard status == 200 else { throw UpdateError.badResponse(status) }
 
         let release = try JSONDecoder().decode(GitHubRelease.self, from: data)
-        return try Self.update(from: release, currentVersion: currentVersion)
+        return try Self.update(from: release, currentVersion: currentVersion, repository: repository)
     }
 
     /// Logique pure (testée) : transforme une release en mise à jour, ou `nil`.
-    static func update(from release: GitHubRelease, currentVersion: SemanticVersion) throws -> UpdateInfo? {
+    static func update(from release: GitHubRelease, currentVersion: SemanticVersion, repository: String = "ByteOneDev/Inky") throws -> UpdateInfo? {
         guard !release.draft, !release.prerelease,
               let version = SemanticVersion(release.tag_name),
               version > currentVersion
         else { return nil }
 
-        guard let archive = release.assets.first(where: { $0.name.hasPrefix("Inky-") && $0.name.hasSuffix(".zip") }),
-              let checksum = release.assets.first(where: { $0.name == archive.name + ".sha256" })
+        // Nom EXACT de l'archive de cette version (pas une autre archive qui
+        // traînerait dans la release).
+        let archiveName = "Inky-\(version.description).zip"
+        guard let archive = release.assets.first(where: { $0.name == archiveName }),
+              let checksum = release.assets.first(where: { $0.name == archiveName + ".sha256" })
         else { throw UpdateError.missingAssets }
+
+        // Les fichiers doivent venir de la page de releases de NOTRE dépôt, en
+        // HTTPS. Une réponse modifiée ne peut pas nous envoyer télécharger ailleurs.
+        guard isTrustedDownload(archive.browser_download_url, repository: repository),
+              isTrustedDownload(checksum.browser_download_url, repository: repository)
+        else { throw UpdateError.untrustedSource }
 
         return UpdateInfo(
             version: version,
@@ -89,6 +102,16 @@ public struct UpdateClient: Sendable {
             archiveURL: archive.browser_download_url,
             checksumURL: checksum.browser_download_url
         )
+    }
+}
+
+extension UpdateClient {
+    /// `https://github.com/<dépôt>/releases/download/…` uniquement.
+    static func isTrustedDownload(_ url: URL, repository: String) -> Bool {
+        url.scheme == "https"
+            && url.host?.lowercased() == "github.com"
+            && url.path.hasPrefix("/\(repository)/releases/download/")
+            && !url.path.contains("/../")
     }
 }
 

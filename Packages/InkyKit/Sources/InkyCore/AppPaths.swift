@@ -24,4 +24,27 @@ public enum AppPaths {
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }
+
+    /// Met de côté un fichier qu'on n'arrive pas à lire (abîmé, ou écrit par
+    /// une version plus récente d'Inky) en le renommant
+    /// `nom.illisible-AAAAMMJJ-HHMMSS.json`.
+    ///
+    /// Sans ça, l'app repartirait d'une liste vide et la prochaine sauvegarde
+    /// ÉCRASERAIT les données de l'utilisateur. Renvoie le nouvel emplacement.
+    @discardableResult
+    public static func setAsideUnreadableFile(_ url: URL, now: Date = Date()) -> URL? {
+        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyyMMdd-HHmmss"
+        let name = url.deletingPathExtension().lastPathComponent
+            + ".illisible-" + formatter.string(from: now) + "." + url.pathExtension
+        let destination = url.deletingLastPathComponent().appending(path: name)
+        do {
+            try FileManager.default.moveItem(at: url, to: destination)
+            return destination
+        } catch {
+            return nil
+        }
+    }
 }

@@ -1,4 +1,5 @@
 import ApplicationServices
+import Carbon.HIToolbox
 import Foundation
 
 /// Lit le texte autour du curseur dans l'app active, via l'API d'Accessibilité.
@@ -12,12 +13,7 @@ public enum FocusedTextContext {
     /// Caractère situé juste avant le curseur, ou `nil` si inconnu.
     /// Renvoie `"\n"` en début de champ (rien avant le curseur).
     public static func characterBeforeCursor() -> Character? {
-        let system = AXUIElementCreateSystemWide()
-        var focusedRef: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(system, kAXFocusedUIElementAttribute as CFString, &focusedRef) == .success,
-              let focusedRef, CFGetTypeID(focusedRef) == AXUIElementGetTypeID()
-        else { return nil }
-        let element = focusedRef as! AXUIElement
+        guard let element = focusedElement() else { return nil }
 
         // Position du curseur = début de la sélection courante.
         var rangeRef: CFTypeRef?
@@ -84,13 +80,34 @@ public enum FocusedTextContext {
         return String(utf16CodeUnits: Array(utf16[start..<end]), count: end - start)
     }
 
+    /// Le champ qui a le focus, **sauf** s'il s'agit d'un champ mot de passe.
+    ///
+    /// Sécurité : on ne lit jamais le contenu d'un champ sécurisé, même pour
+    /// un seul caractère (le texte lu peut partir vers un modèle de langage).
+    /// Deux vérifications : la « saisie sécurisée » du système, et le rôle AX
+    /// du champ (`AXSecureTextField`), car certaines apps n'activent pas la première.
     private static func focusedElement() -> AXUIElement? {
+        if IsSecureEventInputEnabled() { return nil }
         let system = AXUIElementCreateSystemWide()
         var focusedRef: CFTypeRef?
         guard AXUIElementCopyAttributeValue(system, kAXFocusedUIElementAttribute as CFString, &focusedRef) == .success,
               let focusedRef, CFGetTypeID(focusedRef) == AXUIElementGetTypeID()
         else { return nil }
-        return (focusedRef as! AXUIElement)
+        let element = focusedRef as! AXUIElement
+        if isSecure(element) { return nil }
+        return element
+    }
+
+    static func isSecure(_ element: AXUIElement) -> Bool {
+        for attribute in [kAXRoleAttribute, kAXSubroleAttribute] {
+            var value: CFTypeRef?
+            if AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success,
+               let string = value as? String,
+               string == (kAXSecureTextFieldSubrole as String) || string.localizedCaseInsensitiveContains("secure") {
+                return true
+            }
+        }
+        return false
     }
 
     private static func selectedRange(of element: AXUIElement) -> CFRange? {

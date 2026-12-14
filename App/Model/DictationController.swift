@@ -440,6 +440,13 @@ final class DictationController {
         if settings.smartSpacing, AXIsProcessTrusted() {
             text = FocusedTextContext.applySmartSpacing(to: text, previous: FocusedTextContext.characterBeforeCursor())
         }
+        // Garde-fou sécurité : dans un terminal, coller un retour à la ligne
+        // EXÉCUTE la commande. Quelle que soit l'origine du saut de ligne
+        // (commande vocale « à la ligne », liste, réponse de l'IA), on le
+        // remplace par une espace : l'utilisateur garde la main sur ↩.
+        if let bundleID = targetApp?.bundleIdentifier, Self.terminals.contains(bundleID) {
+            text = Self.singleLine(text)
+        }
         lastTranscript = text
 
         // Insertion
@@ -480,9 +487,19 @@ final class DictationController {
     /// Apps où un texte sur plusieurs lignes serait dangereux : dans un
     /// terminal, un retour à la ligne exécute la commande.
     static let terminals: Set<String> = [
-        "com.apple.Terminal", "com.googlecode.iterm2", "dev.warp.Warp-Stable",
-        "com.mitchellh.ghostty", "net.kovidgoyal.kitty", "io.alacritty",
+        "com.apple.Terminal", "com.googlecode.iterm2", "dev.warp.Warp-Stable", "dev.warp.Warp",
+        "com.mitchellh.ghostty", "net.kovidgoyal.kitty", "io.alacritty", "org.alacritty",
+        "com.github.wez.wezterm", "co.zeit.hyper", "org.tabby",
     ]
+
+    /// Remplace tous les sauts de ligne (y compris \r et les séparateurs Unicode)
+    /// par des espaces, et retire ceux de fin.
+    static func singleLine(_ text: String) -> String {
+        text.components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+    }
 
     private func restructuringPlan(for text: String) -> Restructuring.Plan {
         guard settings.smartStructure else { return .none }

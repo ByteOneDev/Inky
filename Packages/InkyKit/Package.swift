@@ -26,9 +26,9 @@ let package = Package(
         // Transcription Whisper via CoreML (Argmax, licence MIT).
         .package(url: "https://github.com/argmaxinc/WhisperKit.git", from: "1.1.1"),
         // SQLite en Swift (Gwendal Roué, licence MIT).
-        .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.12.0"),
+        .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.12.1"),
         // Parakeet (NVIDIA) via CoreML / Neural Engine (FluidInference, licence Apache 2.0).
-        .package(url: "https://github.com/FluidInference/FluidAudio.git", from: "0.18.3"),
+        .package(url: "https://github.com/FluidInference/FluidAudio.git", from: "0.18.7"),
     ],
     targets: [
         // Protocoles et types partagés. Aucune dépendance : c'est le « contrat ».

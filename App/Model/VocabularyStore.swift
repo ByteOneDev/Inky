@@ -51,9 +51,12 @@ final class VocabularyStore {
     }
 
     private func load() {
-        guard let data = try? Data(contentsOf: fileURL),
-              let payload = try? JSONDecoder().decode(Payload.self, from: data)
-        else { return }
+        guard let data = try? Data(contentsOf: fileURL) else { return }
+        guard let payload = try? JSONDecoder().decode(Payload.self, from: data) else {
+            // Fichier abîmé : le mettre de côté plutôt que l'écraser au prochain enregistrement.
+            AppPaths.setAsideUnreadableFile(fileURL)
+            return
+        }
         isLoading = true
         words = payload.words
         rules = payload.rules

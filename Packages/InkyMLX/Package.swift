@@ -18,9 +18,9 @@ let package = Package(
     dependencies: [
         .package(path: "../InkyKit"),
         // Modèles de langage sur MLX (Apple, licence MIT).
-        .package(url: "https://github.com/ml-explore/mlx-swift-lm", .upToNextMinor(from: "3.32.3")),
+        .package(url: "https://github.com/ml-explore/mlx-swift-lm", .upToNextMinor(from: "3.33.0")),
         // Tokenizers des modèles Hugging Face (licence Apache 2.0).
-        .package(url: "https://github.com/huggingface/swift-transformers", from: "1.3.0"),
+        .package(url: "https://github.com/huggingface/swift-transformers", from: "1.4.0"),
     ],
     targets: [
         .target(name: "InkyMLX", dependencies: [
