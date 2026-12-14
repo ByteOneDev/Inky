@@ -37,7 +37,7 @@ où se trouve le curseur, dans n'importe quelle app.
 | Signature | Ad hoc en CI, certificat auto-signé stable en local | Pas de compte Apple Developer payant → pas de notarisation. Voir « Pièges ». |
 | Architecture CPU | arm64 uniquement | Le Neural Engine n'existe que sur Apple Silicon. |
 | Langue | Français par défaut, anglais et détection auto en option | L'utilisateur mélange FR/EN ; pas de modèles `.en`. |
-| Mises à jour | Module maison `InkyUpdates` (API GitHub Releases), pas Sparkle | Pas d'appcast ni de clé EdDSA à gérer. Vérification : HTTPS + SHA-256 + **même certificat** que l'app installée (si elle n'est pas ad hoc). Désactivable. |
+| Mises à jour | Module maison `InkyUpdates` (API GitHub Releases), pas Sparkle | Pas d'appcast ni de clé EdDSA à gérer. Vérification : téléchargement uniquement depuis `github.com/ByteOneDev/Inky/releases/download/` en HTTPS, nom d'archive exact, taille ≤ 300 Mo, SHA-256 + **même certificat** que l'app installée ; si elle est ad hoc, certificat officiel **épinglé** (`UpdateInstaller.officialRequirement`). Chemins passés en arguments au script d'installation (jamais interpolés). Désactivable. |
 | Releases | `scripts/release.sh X.Y.Z` en local (signature stable) : un **.dmg signé** (installation manuelle) et un .zip + SHA-256 (mises à jour automatiques) ; workflow GitHub Actions en secours | Le compte GitHub ne peut pas lancer de runners macOS (facturation). La signature locale stable évite de perdre l'Accessibilité à chaque mise à jour. |
 | Mise en forme | Règles locales, sans IA (`InkyCore/Formatting`) | Hésitations, auto-corrections orales, commandes vocales, listes, dictionnaire, style messagerie. Le LLM (v0.3) viendra en complément. |
 | Dictionnaire | Fichier JSON `dictionary.json` | Lisible, facile à sauvegarder et à éditer à la main. |
@@ -181,6 +181,21 @@ où se trouve le curseur, dans n'importe quelle app.
   pour que dates et jours soient en français.
 - **Mise à jour et TCC.** L'autorisation Accessibilité survit à une mise à jour
   seulement si la nouvelle version est signée par le même certificat.
+
+- **Releases ad hoc refusées.** Le module de mise à jour exige le certificat
+  officiel (empreinte `1afc8f56…`) : une release compilée par le workflow GitHub de
+  secours (signée ad hoc) ne sera **pas** installée automatiquement. Publier avec
+  `scripts/release.sh`. Si le certificat change, mettre à jour
+  `UpdateInstaller.officialRequirement` **avant** la release.
+- **Fichiers reçus du réseau.** Les noms de fichiers annoncés par Hugging Face sont
+  validés (`HuggingFaceDownloader.safeDestination`) : jamais de `..` ni de chemin
+  absolu. Les fichiers JSON illisibles sont renommés `*.illisible-<date>.json`,
+  jamais écrasés.
+- **Terminaux.** Un retour à la ligne collé exécute la commande : Inky remplace
+  les sauts de ligne par des espaces dans les terminaux (`DictationController.terminals`).
+- **swift-crypto bloqué en 4.x.** swift-transformers 1.4 impose `< 5.0.0`. Les
+  avis connus (X25519, Scrypt, VOPRF) touchent des fonctions que nos dépendances
+  n'utilisent pas (SHA-256 seulement). À relever dès que swift-transformers le permet.
 
 ## Conventions
 
